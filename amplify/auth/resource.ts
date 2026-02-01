@@ -4,4 +4,17 @@ export const auth = defineAuth({
   loginWith: {
     email: true,
   },
+  userAttributes: {
+    email: {
+      required: true,
+    }
+  },
+  multifactor: {
+    mode: "OPTIONAL",
+    totp: true, 
+    email: false,
+    sms: false,
+  },
+
+  accountRecovery: "EMAIL_ONLY",
 });
