@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../../../core/utils/rate_limiter.dart';
+import '../../../../core/utils/auth_session_manager.dart';
 
 // Provider for authentication state management
 class AuthStateProvider with ChangeNotifier {
   final AuthRepository _repository;
   final RateLimiter _loginRateLimiter = RateLimiter();
+  final AuthSessionManager _sessionManager = AuthSessionManager();
 
   AuthUser? _currentUser;
   bool _isLoading = false;
@@ -19,7 +21,45 @@ class AuthStateProvider with ChangeNotifier {
   bool get isLockedOut => _loginRateLimiter.isLockedOut;
 
   AuthStateProvider(this._repository) {
+    _initializeSessionManager();
     loadCurrentUser();
+  }
+
+  /// Initialize session manager and listen to session changes
+  Future<void> _initializeSessionManager() async {
+    await _sessionManager.initialize();
+    
+    // Listen to session status changes
+    _sessionManager.sessionStatus.addListener(_handleSessionChange);
+  }
+
+  /// Handle session status changes
+  void _handleSessionChange() {
+    final status = _sessionManager.sessionStatus.value;
+    
+    switch (status) {
+      case AuthSessionStatus.expired:
+      case AuthSessionStatus.unauthenticated:
+        // Session expired or user signed out, clear current user
+        _currentUser = null;
+        _error = 'Your session has expired. Please sign in again.';
+        notifyListeners();
+        break;
+      case AuthSessionStatus.authenticated:
+        // Session is valid, ensure we have user data
+        if (_currentUser == null) {
+          loadCurrentUser();
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sessionManager.sessionStatus.removeListener(_handleSessionChange);
+    super.dispose();
   }
 
   AuthUser? get currentUser => _currentUser;

@@ -1,8 +1,10 @@
 import 'package:amplify_flutter/amplify_flutter.dart' hide AuthUser;
 import '../../domain/repositories/auth_repository.dart';
-import '../../domain//entities/auth_user.dart';
+import '../../domain/entities/auth_user.dart';
 import '../models/auth_user_model.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/auth_error_handler.dart';
+import '../../../../core/exceptions/auth_exceptions.dart';
 
 /// Implementation of [AuthRepository] using AWS Amplify for authentication.
 /// This class handles user authentication operations such as sign-in, sign-up,
@@ -38,7 +40,9 @@ class AmplifyAuthRepository implements AuthRepository {
       return currentUser;
 
     } on AuthException catch (e) {
-      throw Exception('Error during sign in: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
     
   }
@@ -48,7 +52,9 @@ class AmplifyAuthRepository implements AuthRepository {
     try {
       await Amplify.Auth.signOut();
     } on AuthException catch (e) {
-      throw Exception('Error during sign out: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 
@@ -59,16 +65,35 @@ class AmplifyAuthRepository implements AuthRepository {
       final cognitoUser = await Amplify.Auth.getCurrentUser();
       final attributes = await Amplify.Auth.fetchUserAttributes();
 
+      // ✅ FIX: Safely extract attributes with fallback values to prevent crashes
+      final nameAttr = attributes.firstWhere(
+        (attr) => attr.userAttributeKey.toString() == 'name',
+        orElse: () => AuthUserAttribute(
+          userAttributeKey: AuthUserAttributeKey.name,
+          value: 'User', // Default fallback
+        ),
+      );
+
+      final emailAttr = attributes.firstWhere(
+        (attr) => attr.userAttributeKey.toString() == 'email',
+        orElse: () => AuthUserAttribute(
+          userAttributeKey: AuthUserAttributeKey.email,
+          value: '', // Empty fallback - email should always exist but defensive coding
+        ),
+      );
+
       final model = AuthUserModel(
         id: cognitoUser.userId,
-        name: attributes.firstWhere((attr) => attr.userAttributeKey.toString() == 'name').value,
-        email: attributes.firstWhere((attr) => attr.userAttributeKey.toString() == 'email').value,
+        name: nameAttr.value,
+        email: emailAttr.value,
       );
 
       return model.toEntity();
 
     } on AuthException catch (e) {
-      throw Exception('Error fetching current user: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 
@@ -77,25 +102,35 @@ class AmplifyAuthRepository implements AuthRepository {
   Future<AuthUser> signUp(String name, String email, String password) async {
     try {
       final result = await Amplify.Auth.signUp(
-        username: name, 
+        username: email, // ✅ FIX: Use email as username for consistency
         password: password, 
         options: SignUpOptions(
           userAttributes: {
             AuthUserAttributeKey.email: email,
+            AuthUserAttributeKey.name: name, // ✅ FIX: Store name as attribute
           },
         ));
 
+      // ✅ FIX: When confirmation is required, don't throw error
+      // Instead, throw a specific exception that the UI can handle
       if (result.nextStep.signUpStep == AuthSignUpStep.confirmSignUp) {
-        throw Exception('Sign up requires confirmation.');
-        // Redirect to confirmation flow
+        throw AuthConfirmationRequiredException(
+          'Please check your email for a verification code.',
+          email,
+        );
       }
       
+      // If no confirmation needed (shouldn't happen with Cognito), auto sign in
       final signInResult = await signIn(email, password);
 
       return signInResult;
 
+    } on AuthConfirmationRequiredException {
+      rethrow; // Let the provider handle this specific case
     } on AuthException catch (e) {
-      throw Exception('Error during sign up: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
 
   }
@@ -108,7 +143,9 @@ class AmplifyAuthRepository implements AuthRepository {
         confirmationCode: code,
       );
     } on AuthException catch (e) {
-      throw Exception('Error confirming email: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 
@@ -117,7 +154,9 @@ class AmplifyAuthRepository implements AuthRepository {
     try {
       await Amplify.Auth.resendSignUpCode(username: email);
     } on AuthException catch (e) {
-      throw Exception('Error resending email verification code: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 
@@ -128,7 +167,9 @@ class AmplifyAuthRepository implements AuthRepository {
         confirmationValue: code,
       );
     } on AuthException catch (e) {
-      throw Exception('Error confirming login with 2FA: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
 
     final currentUser = await getCurrentUser();
@@ -148,7 +189,9 @@ class AmplifyAuthRepository implements AuthRepository {
 
       return setupUri.toString();
     } on AuthException catch (e) {
-      throw Exception('Error configuring TOTP: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 
@@ -157,7 +200,9 @@ class AmplifyAuthRepository implements AuthRepository {
     try {
       await Amplify.Auth.verifyTotpSetup(code);
     } on AuthException catch (e) {
-      throw Exception('Error verifying and enabling TOTP: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 
@@ -166,7 +211,9 @@ class AmplifyAuthRepository implements AuthRepository {
     try {
       await Amplify.Auth.resetPassword(username: email);
     } on AuthException catch (e) {
-      throw Exception('Error resetting password: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 
@@ -179,7 +226,9 @@ class AmplifyAuthRepository implements AuthRepository {
         confirmationCode: code,
       );
     } on AuthException catch (e) {
-      throw Exception('Error confirming password reset: ${e.message}');
+      throw Exception(AuthErrorHandler.handleAuthException(e));
+    } catch (e) {
+      throw Exception(AuthErrorHandler.handleGenericException(e as Exception));
     }
   }
 }
