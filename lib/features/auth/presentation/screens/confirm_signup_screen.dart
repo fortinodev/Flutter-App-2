@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_state_provider.dart';
-import '../../../../core/utils/auth_validators.dart';
+import '../providers/signup_provider.dart';
 
 class ConfirmSignUpScreen extends StatefulWidget {
   final String username;
@@ -28,22 +27,22 @@ class _ConfirmSignUpScreenState extends State<ConfirmSignUpScreen> {
   Future<void> _handleConfirm() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final authProvider = context.read<AuthStateProvider>();
+    final signupProvider = context.read<SignupProvider>();
     
-    await authProvider.confirmSignUp(
+    final success = await signupProvider.confirmSignUp(
       widget.username,
       _codeController.text.trim(),
     );
 
     if (mounted) {
-      if (authProvider.error != null) {
+      if (signupProvider.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authProvider.error!),
+            content: Text(signupProvider.error!),
             backgroundColor: Colors.red,
           ),
         );
-      } else {
+      } else if (success) {
         // Confirmación exitosa - mostrar mensaje y cerrar pantalla
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -62,19 +61,19 @@ class _ConfirmSignUpScreenState extends State<ConfirmSignUpScreen> {
   }
 
   Future<void> _handleResend() async {
-    final authProvider = context.read<AuthStateProvider>();
+    final signupProvider = context.read<SignupProvider>();
     
-    await authProvider.resendConfirmationCode(widget.username);
+    final success = await signupProvider.resendConfirmationCode(widget.username);
 
     if (mounted) {
-      if (authProvider.error != null) {
+      if (signupProvider.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authProvider.error!),
+            content: Text(signupProvider.error!),
             backgroundColor: Colors.red,
           ),
         );
-      } else {
+      } else if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('📨 Código reenviado a tu email'),
@@ -87,7 +86,7 @@ class _ConfirmSignUpScreenState extends State<ConfirmSignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = context.watch<AuthStateProvider>();
+    final signupProvider = context.watch<SignupProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -182,14 +181,14 @@ class _ConfirmSignUpScreenState extends State<ConfirmSignUpScreen> {
                 
                 // Botón verificar
                 ElevatedButton(
-                  onPressed: authProvider.isLoading ? null : _handleConfirm,
+                  onPressed: signupProvider.isLoading ? null : _handleConfirm,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: authProvider.isLoading
+                  child: signupProvider.isLoading
                       ? const SizedBox(
                           height: 20,
                           width: 20,
@@ -205,7 +204,7 @@ class _ConfirmSignUpScreenState extends State<ConfirmSignUpScreen> {
                 
                 // Reenviar código
                 TextButton.icon(
-                  onPressed: authProvider.isLoading ? null : _handleResend,
+                  onPressed: signupProvider.isLoading ? null : _handleResend,
                   icon: const Icon(Icons.refresh),
                   label: const Text('Reenviar código'),
                 ),

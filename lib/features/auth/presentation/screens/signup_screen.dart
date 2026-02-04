@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_state_provider.dart';
+import '../providers/signup_provider.dart';
 import '../../../../core/utils/auth_validators.dart';
 import 'confirm_signup_screen.dart';
 
@@ -34,15 +34,15 @@ class _SignupScreenState extends State<SignupScreen> {
   Future<void> _handleSignup() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final authProvider = context.read<AuthStateProvider>();
+    final signupProvider = context.read<SignupProvider>();
 
-    await authProvider.signUp(
+    final user = await signupProvider.signUp(
       _usernameController.text.trim(),
       _emailController.text.trim(),
       _passwordController.text.trim(),
     );
 
-    if (authProvider.error == null) {
+    if (signupProvider.error == null && user != null) {
       // Signup completado sin necesidad de confirmación (raro con Cognito)
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -52,8 +52,9 @@ class _SignupScreenState extends State<SignupScreen> {
       }
     } else {
       // Check if error is confirmation required
-      if (authProvider.error!.contains('verification code') || 
-          authProvider.error!.contains('confirmation')) {
+      if (signupProvider.error != null && 
+          (signupProvider.error!.contains('verification code') || 
+           signupProvider.error!.contains('confirmation'))) {
         // Redirect to confirmation screen
         if (mounted) {
           Navigator.push(
@@ -69,7 +70,7 @@ class _SignupScreenState extends State<SignupScreen> {
         // Show other errors
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Signup failed: ${authProvider.error}')),
+            SnackBar(content: Text('Signup failed: ${signupProvider.error}')),
           );
         }
       }
@@ -79,7 +80,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = context.watch<AuthStateProvider>();
+    final signupProvider = context.watch<SignupProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -211,14 +212,14 @@ class _SignupScreenState extends State<SignupScreen> {
                 
                 // Sign Up Button
                 ElevatedButton(
-                  onPressed: authProvider.isLoading ? null : _handleSignup,
+                  onPressed: signupProvider.isLoading ? null : _handleSignup,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: authProvider.isLoading
+                  child: signupProvider.isLoading
                       ? const SizedBox(
                           height: 20,
                           width: 20,

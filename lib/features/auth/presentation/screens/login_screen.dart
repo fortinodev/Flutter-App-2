@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/auth_state_provider.dart';
+import '../providers/login_provider.dart';
+import '../providers/session_provider.dart';
 import '../../../../core/utils/auth_validators.dart';
 import 'signup_screen.dart';
 
@@ -27,18 +28,23 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final authProvider = context.read<AuthStateProvider>();
+    final loginProvider = context.read<LoginProvider>();
+    final sessionProvider = context.read<SessionProvider>();
 
-    await authProvider.login(
+    final user = await loginProvider.login(
       _emailController.text.trim(),
       _passwordController.text.trim(),
     );
 
+    if (user != null) {
+      sessionProvider.updateUser(user);
+    }
+
     if (mounted) {
-      if (authProvider.error != null) {
+      if (loginProvider.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authProvider.error!),
+            content: Text(loginProvider.error!),
             backgroundColor: Colors.red,
           ),
         );
@@ -49,7 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = context.watch<AuthStateProvider>();
+    final loginProvider = context.watch<LoginProvider>();
 
     return Scaffold(
       body: SafeArea(
@@ -138,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   
                   // Rate limit warning
-                  if (authProvider.isLockedOut)
+                  if (loginProvider.isLockedOut)
                     Padding(
                       padding: const EdgeInsets.only(top: 8.0),
                       child: Text(
@@ -170,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   
                   // Login Button
                   ElevatedButton(
-                    onPressed: authProvider.isLoading || authProvider.isLockedOut 
+                    onPressed: loginProvider.isLoading || loginProvider.isLockedOut 
                         ? null 
                         : _handleLogin,
                     style: ElevatedButton.styleFrom(
@@ -179,7 +185,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: authProvider.isLoading
+                    child: loginProvider.isLoading
                         ? const SizedBox(
                             height: 20,
                             width: 20,

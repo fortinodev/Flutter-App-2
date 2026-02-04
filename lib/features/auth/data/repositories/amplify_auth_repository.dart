@@ -82,10 +82,36 @@ class AmplifyAuthRepository implements AuthRepository {
         ),
       );
 
+      // Extract email_verified attribute
+      final emailVerifiedAttr = attributes.firstWhere(
+        (attr) => attr.userAttributeKey.key == 'email_verified',
+        orElse: () => const AuthUserAttribute(
+          userAttributeKey: CognitoUserAttributeKey.emailVerified,
+          value: 'false',
+        ),
+      );
+
+      // Extract phone number (optional)
+      final phoneAttr = attributes.firstWhere(
+        (attr) => attr.userAttributeKey.toString() == 'phone_number',
+        orElse: () => AuthUserAttribute(
+          userAttributeKey: AuthUserAttributeKey.phoneNumber,
+          value: '',
+        ),
+      );
+
+      // Check if MFA is enabled (Amplify doesn't expose this directly, default to false)
+      // In production, you'd need to check user preferences or session tokens
+      final mfaEnabled = false; // Placeholder - Cognito doesn't expose this easily
+
       final model = AuthUserModel(
         id: cognitoUser.userId,
         name: nameAttr.value,
         email: emailAttr.value,
+        isEmailVerified: emailVerifiedAttr.value.toLowerCase() == 'true',
+        phoneNumber: phoneAttr.value.isEmpty ? null : phoneAttr.value,
+        mfaEnabled: mfaEnabled,
+        createdAt: null, // Cognito doesn't expose creation date in user attributes
       );
 
       return model.toEntity();

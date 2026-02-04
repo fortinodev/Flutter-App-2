@@ -55,7 +55,7 @@ class AuthErrorHandler {
   static void _logError(AuthException exception) {
     // In production, this would send to a logging service like CloudWatch, Sentry, etc.
     // For now, we just print to console
-    print('[AUTH ERROR] ${exception.runtimeType}: ${exception.message}');
+    safePrint('[AUTH ERROR] ${exception.runtimeType}: ${exception.message}');
   }
 
   /// Handles generic exceptions
@@ -66,6 +66,6 @@ class AuthErrorHandler {
 
   /// Private method to log generic errors
   static void _logGenericError(Exception exception) {
-    print('[GENERIC ERROR] ${exception.runtimeType}: ${exception.toString()}');
+    safePrint('[GENERIC ERROR] ${exception.runtimeType}: ${exception.toString()}');
   }
 }

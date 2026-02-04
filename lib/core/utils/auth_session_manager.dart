@@ -127,7 +127,7 @@ class AuthSessionManager {
 
   void _log(String message) {
     if (kDebugMode) {
-      print('[AuthSessionManager] $message');
+      safePrint('[AuthSessionManager] $message');
     }
   }
 }

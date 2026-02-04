@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../auth/presentation/providers/auth_state_provider.dart';
+import '../../../auth/presentation/providers/login_provider.dart';
+import '../../../auth/presentation/providers/session_provider.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = context.watch<AuthStateProvider>();
+    final sessionProvider = context.watch<SessionProvider>();
+    final loginProvider = context.watch<LoginProvider>();
 
     return Scaffold(
       appBar: AppBar(
@@ -16,7 +18,10 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () async {
-              await authProvider.logout();
+              final success = await loginProvider.logout();
+              if (success) {
+                sessionProvider.clearSession();
+              }
             },
             tooltip: 'Logout',
           ),
@@ -64,7 +69,7 @@ class HomeScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              authProvider.username,
+                              sessionProvider.username,
                               style: Theme.of(context).textTheme.bodyLarge,
                             ),
                           ),
@@ -82,7 +87,7 @@ class HomeScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              authProvider.email,
+                              sessionProvider.email,
                               style: Theme.of(context).textTheme.bodyLarge,
                             ),
                           ),
@@ -100,7 +105,7 @@ class HomeScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              authProvider.userId,
+                              sessionProvider.userId,
                               style: Theme.of(context).textTheme.bodySmall,
                               overflow: TextOverflow.ellipsis,
                             ),
