@@ -388,6 +388,155 @@ EventBridge garantiza que el evento se entregará **al menos una vez** (puede se
 
 ---
 
+## 🎯 **Idempotencia en Producers vs Consumers**
+
+### **¿Todas las Lambdas necesitan idempotencia?**
+
+¡Excelente pregunta! La respuesta es: **Depende de su rol**.
+
+### **Dos Capas de Idempotencia**
+
+```
+Cliente → [Producer Lambda] → EventBridge → [Consumer Lambda]
+          ↑                                   ↑
+     Idempotencia Tipo 1              Idempotencia Tipo 2
+```
+
+---
+
+### **Tipo 1: Idempotencia en Event Producers (Publicadores)**
+
+**¿Quiénes son?** Lambdas que reciben requests del cliente y publican eventos:
+- `add-book.ts` - Crea libro y publica `BookAddedEvent`
+- `update-book.ts` - Actualiza libro y publica `BookUpdatedEvent`
+- `borrow-book.ts` - Crea préstamo y publica `BookBorrowedEvent`
+- `return-book.ts` - Actualiza préstamo y publica `BookReturnedEvent`
+
+**¿Por qué necesitan idempotencia?**
+Proteger contra **retries del cliente**:
+- Usuario hace doble clic en botón "Agregar Libro"
+- Network timeout → cliente reintenta automáticamente
+- API Gateway reintenta la invocación
+
+**¿Qué podría pasar sin idempotencia?**
+```
+Request 1: add-book → Crea Book#123 → Publica BookAddedEvent
+Request 2: add-book (mismo ISBN) → ¿Crea Book#123 otra vez? ❌
+```
+
+**Implementación común:**
+```typescript
+// Cliente envía idempotency key (request ID)
+interface AddBookRequest {
+  requestId: string;  // UUID generado por cliente
+  isbn: string;
+  title: string;
+}
+
+// Lambda verifica si ya procesó este requestId
+const alreadyProcessed = await checkRequestTable(requestId);
+if (alreadyProcessed) {
+  return alreadyProcessed.result; // Respuesta guardada
+}
+
+// Primera vez: procesar y guardar resultado
+const result = await createBook(...);
+await saveRequestResult(requestId, result);
+```
+
+**¿Dónde se trackea?**
+Tabla separada por operación: `Library-Catalog-Requests` o `Library-Lending-Requests`
+
+---
+
+### **Tipo 2: Idempotencia en Event Consumers (Suscriptores)**
+
+**¿Quiénes son?** Lambdas que reaccionan a eventos de EventBridge:
+- `on-book-added-handler.ts` - Escucha `BookAddedEvent`
+- Futuros: `on-book-borrowed-handler.ts`, `on-book-returned-handler.ts`
+
+**¿Por qué necesitan idempotencia?**
+Proteger contra **at-least-once delivery de EventBridge**:
+- EventBridge puede entregar el mismo evento múltiples veces
+- EventBridge reintenta automáticamente si Lambda falla
+- Fallos de red pueden causar duplicación
+
+**¿Qué podría pasar sin idempotencia?**
+```
+EventBridge entrega BookAddedEvent#1 dos veces
+Handler procesa 2 veces → Efectos duplicados ❌
+```
+
+**Implementación (ya implementada en este proyecto):**
+```typescript
+// on-book-added-handler.ts
+const eventId = `${event.id}-${eventType}-${isbn}`;
+
+// Intenta insertar en tabla tracking
+await dynamodb.send(new PutCommand({
+  TableName: TRACKING_TABLE,
+  Item: { eventId, processedAt: ... },
+  ConditionExpression: 'attribute_not_exists(eventId)', // Solo si NO existe
+}));
+
+// Si ya existe → lanza ConditionalCheckFailedException → skip
+// Si no existe → procesa evento
+```
+
+**¿Dónde se trackea?**
+Tabla por contexto: `Library-Lending-EventsProcessed` (cada contexto la suya)
+
+---
+
+### **Comparación**
+
+| Aspecto | Producer Idempotency | Consumer Idempotency |
+|---------|---------------------|---------------------|
+| **Protege contra** | Retries del cliente | At-least-once delivery |
+| **Tracking Key** | `requestId` (cliente) | `eventId` (EventBridge) |
+| **Tabla** | `Requests` table | `EventsProcessed` table |
+| **Scope** | Por operación | Por contexto |
+| **En este proyecto** | ❌ No implementado | ✅ Implementado |
+| **Prioridad** | Media (APIs públicas) | Alta (Event-Driven) |
+
+---
+
+### **¿Cuál implementamos?**
+
+En este proyecto:
+- ✅ **Consumer Idempotency** - Implementada en `on-book-added-handler.ts`
+- ❌ **Producer Idempotency** - No implementada (las lambdas `add-book`, `borrow-book`, etc.)
+
+**¿Por qué solo Consumer?**
+Porque el problema más crítico en Event-Driven es **at-least-once delivery**. Los producers pueden esperar.
+
+**¿Debería agregar Producer Idempotency?**
+Sí, en producción real. Pero es un concepto separado con distinta implementación.
+
+---
+
+### **Resumen Visual**
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  Capa 1: Producer Idempotency                            │
+│  Cliente → Lambda → DynamoDB + EventBridge               │
+│  Problema: Usuario reintenta, red falla                  │
+│  Solución: Request ID del cliente + tabla Requests       │
+└──────────────────────────────────────────────────────────┘
+                          ↓
+┌──────────────────────────────────────────────────────────┐
+│  Capa 2: Consumer Idempotency                            │
+│  EventBridge → Lambda → Procesar evento                  │
+│  Problema: At-least-once delivery                        │
+│  Solución: Event ID + tabla EventsProcessed              │
+└──────────────────────────────────────────────────────────┘
+```
+
+**Ambas son necesarias en producción, pero por razones diferentes.**
+
+---
+
 ## 📊 **Cumplimiento de Conceptos**
 
 | Concepto | Implementado | Dónde verlo |
@@ -399,7 +548,8 @@ EventBridge garantiza que el evento se entregará **al menos una vez** (puede se
 | **Event vs Command** | ✅ | Usamos eventos en pasado |
 | **Event Carried State** | ✅ | Balance de información en eventos |
 | **Eventual Consistency** | ✅ | Arquitectura asíncrona |
-| **Idempotency** | ✅ | Tabla de tracking + validación en handlers |
+| **Consumer Idempotency** | ✅ | `lending-event-tracking-table.ts` + `on-book-added-handler.ts` |
+| **Producer Idempotency** | ❌ | No implementado (futuro: request tracking en producers) |
 | **At-least-once** | ✅ | EventBridge default |
 
 ---
