@@ -16,6 +16,7 @@ export class LendingLambdas extends Construct {
         scope: Construct,
         id: string,
         table: dynamodb.Table,
+        trackingTable: dynamodb.Table,
         eventBus: events.EventBus
     ) {
         super(scope, id);
@@ -64,7 +65,8 @@ export class LendingLambdas extends Construct {
             entry: path.join(__dirname, '../handlers/on-book-added-handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
-                TABLE_NAME: table.tableName
+                TABLE_NAME: table.tableName,
+                TRACKING_TABLE_NAME: trackingTable.tableName,  // ✅ Tabla de tracking
             }
         });
 
@@ -73,6 +75,9 @@ export class LendingLambdas extends Construct {
         table.grantReadWriteData(this.returnBookLambda);
         table.grantReadData(this.getActiveLoansByBorrowerLambda);
         table.grantReadData(this.onBookAddedHandler);
+        
+        // Permisos para tabla de tracking (idempotencia)
+        trackingTable.grantReadWriteData(this.onBookAddedHandler);
 
         // Permisos para publicar eventos
         eventBus.grantPutEventsTo(this.borrowBookLambda);

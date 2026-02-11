@@ -300,6 +300,112 @@ npx cdk destroy
 
 **Última actualización:** Febrero 2026
 
+---
+
+## 🔄 **Conceptos Avanzados de Event-Driven Architecture**
+
+### **1. Event vs Command**
+
+**¿Qué es la diferencia?**
+
+- **Command (Comando):** "Haz esto" - Imperativo, puede fallar
+- **Event (Evento):** "Esto pasó" - Pasado, no puede fallar (ya ocurrió)
+
+```typescript
+// ❌ COMMAND (imperativo)
+interface AddBookCommand {
+  action: "ADD_BOOK";  // Orden
+}
+
+// ✅ EVENT (pasado)
+interface BookAddedEvent {
+  eventType: "BookAdded";  // Hecho
+}
+```
+
+**En este proyecto:** Usamos Events correctamente (`BookAdded`, `BookBorrowed`, `BookReturned`)
+
+---
+
+### **2. Event Carried State Transfer**
+
+Estrategias de cuánta información llevar en un evento:
+
+| Estrategia | Descripción | Pros | Contras |
+|------------|-------------|------|---------|
+| **Notification** | Solo ID | Desacoplamiento total | Más queries, latencia |
+| **State Transfer** ⭐ | Info suficiente | Balance perfecto | Poco acoplamiento |
+| **Event Sourcing** | Todo el estado | Cero queries | Eventos grandes |
+
+**En este proyecto:** State Transfer - llevamos isbn, title, author, availableCopies
+
+---
+
+### **3. Eventual Consistency**
+
+En arquitecturas distribuidas, los datos NO son consistentes inmediatamente, pero **eventualmente lo serán**.
+
+```
+t=0:    Catalog agrega libro → Solo Catalog lo sabe
+t=100ms: EventBridge recibe evento
+t=200ms: Lending recibe evento → Ahora Lending lo sabe
+```
+
+**Implicación:** La UI debe mostrar mensajes apropiados ("Procesando...", "Disponible en breve")
+
+---
+
+### **4. Idempotency (Idempotencia)**
+
+Ejecutar la misma operación múltiples veces produce el mismo resultado que ejecutarla una sola vez.
+
+**¿Por qué?** EventBridge garantiza at-least-once delivery - puede entregar el mismo evento múltiples veces.
+
+**Implementación en este proyecto:**
+- Tabla `Library-Lending-EventsProcessed` trackea eventos procesados
+- Handler verifica si ya procesó el evento antes de ejecutar
+- Usa `ConditionExpression` en DynamoDB para garantizar unicidad
+
+**Dónde verlo:**
+- Tabla: `lib/contexts/lending/infrastructure/lending-event-tracking-table.ts`
+- Handler: `lib/contexts/lending/handlers/on-book-added-handler.ts`
+
+---
+
+### **5. At-least-once Delivery**
+
+EventBridge garantiza que el evento se entregará **al menos una vez** (puede ser más).
+
+| Garantía | Descripción | AWS Default |
+|----------|-------------|-------------|
+| **At-most-once** | Envía 1 vez | ❌ |
+| **At-least-once** ⭐ | Reintenta hasta confirmar | ✅ |
+| **Exactly-once** | Transacciones distribuidas | ❌ (muy costoso) |
+
+**¿Quién reintenta?** EventBridge automáticamente con backoff exponencial (hasta 24 horas, 185 intentos).
+
+**Solución:** Idempotencia (concepto #4)
+
+---
+
+## 📊 **Cumplimiento de Conceptos**
+
+| Concepto | Implementado | Dónde verlo |
+|----------|--------------|-------------|
+| **Bounded Context** | ✅ | `lib/contexts/catalog/`, `lib/contexts/lending/` |
+| **Aggregate** | ✅ | `domain/book.aggregate.ts`, `domain/loan.aggregate.ts` |
+| **Domain Event** | ✅ | `domain/events/book-events.ts`, `domain/events/loan-events.ts` |
+| **Ubiquitous Language** | ✅ | Nombres consistentes en toda la arquitectura |
+| **Event vs Command** | ✅ | Usamos eventos en pasado |
+| **Event Carried State** | ✅ | Balance de información en eventos |
+| **Eventual Consistency** | ✅ | Arquitectura asíncrona |
+| **Idempotency** | ✅ | Tabla de tracking + validación en handlers |
+| **At-least-once** | ✅ | EventBridge default |
+
+---
+
+**Última actualización:** Febrero 2026
+
 
 Para asegurarte de que el contrato del evento no cambie accidentalmente entre contexts necesitas:
 
