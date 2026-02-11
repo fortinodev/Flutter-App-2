@@ -1,0 +1,301 @@
+# DDD Ligero para Cloud - Guía de Referencia Rápida
+
+> **Proyecto:** Sistema de Biblioteca con AWS CDK  
+> **Bounded Contexts:** Catalog y Lending  
+> **Arquitectura:** Event-Driven con EventBridge
+
+---
+
+## 📚 **Los 4 Conceptos Fundamentales**
+
+### **1. Bounded Context (Contexto Delimitado)**
+
+**Qué es:** Una frontera clara que delimita un modelo de dominio específico. Cada bounded context es independiente, con sus propias reglas, lenguaje e infraestructura.
+
+**En cloud:** Cada bounded context puede ser un Stack CDK, un microservicio, o un conjunto de recursos AWS independiente (tablas, lambdas, APIs).
+
+**En este proyecto:**
+```
+contexts/
+├── catalog/     ← Bounded Context 1: Gestión del catálogo de libros
+│   ├── domain/
+│   ├── infrastructure/
+│   └── handlers/
+└── lending/     ← Bounded Context 2: Gestión de préstamos
+    ├── domain/
+    ├── infrastructure/
+    └── handlers/
+```
+
+**Ejemplo práctico:**
+- **Catalog:** Tabla `Library-Catalog-Books`, Lambdas `Catalog-*`
+- **Lending:** Tabla `Library-Lending-Loans`, Lambdas `Lending-*`
+- **Comunicación:** A través de EventBridge (no directa)
+
+**Dónde verlo:**
+- `lib/contexts/catalog/catalog-context.ts`
+- `lib/contexts/lending/lending-context.ts`
+
+---
+
+### **2. Aggregate (Agregado)**
+
+**Qué es:** Un grupo de objetos de dominio que se tratan como una **única unidad de consistencia transaccional**. Tiene un Aggregate Root que controla el acceso y valida las reglas de negocio.
+
+**IMPORTANTE:** Es un **concepto lógico de dominio**, no de base de datos. El Aggregate define qué datos deben cambiar juntos de forma atómica.
+
+**En este proyecto:**
+
+**Aggregate: Book**
+```typescript
+// lib/contexts/catalog/domain/book.aggregate.ts
+interface Book {  // ← Aggregate Root
+  isbn: string;   // ← Identidad
+  title: string;
+  availableCopies: number;  // ← Estos campos cambian juntos
+  totalCopies: number;      // ← Consistencia garantizada
+}
+
+class BookRules {
+  // Valida que availableCopies ≤ totalCopies
+  static validateBook(book: Book): string[]
+}
+```
+
+**Aggregate: Loan**
+```typescript
+// lib/contexts/lending/domain/loan.aggregate.ts
+interface Loan {  // ← Aggregate Root
+  loanId: string;
+  isbn: string;         // ← Referencia externa (no parte del aggregate)
+  borrowerId: string;   // ← Referencia externa
+  status: 'BORROWED' | 'RETURNED' | 'OVERDUE';
+}
+
+class LoanRules {
+  // Reglas: max 5 libros, no prestar si hay overdue
+  static canBorrow(activeLoans: Loan[]): string[]
+}
+```
+
+**Dónde verlo:**
+- `lib/contexts/catalog/domain/book.aggregate.ts`
+- `lib/contexts/lending/domain/loan.aggregate.ts`
+
+---
+
+### **3. Domain Event (Evento de Dominio)**
+
+**Qué es:** Algo significativo que **pasó** en el dominio y que otros contextos pueden necesitar saber. Es el corazón del desacoplamiento en arquitecturas event-driven.
+
+**Regla de oro:** El nombre del evento describe la acción en lenguaje del negocio, pero los datos pertenecen al Aggregate del contexto que lo emite.
+
+**En este proyecto:**
+
+**Eventos de Catalog:**
+```typescript
+// lib/contexts/catalog/domain/events/book-events.ts
+interface BookAddedEvent {
+  eventType: 'BookAdded';
+  timestamp: string;
+  data: {
+    isbn: string;
+    title: string;
+    availableCopies: number;
+  }
+}
+```
+
+**Eventos de Lending:**
+```typescript
+// lib/contexts/lending/domain/events/loan-events.ts
+interface BookBorrowedEvent {
+  eventType: 'BookBorrowed';
+  timestamp: string;
+  data: {
+    loanId: string;
+    isbn: string;
+    borrowerId: string;
+  }
+}
+```
+
+**Flujo completo:**
+```
+1. Catalog Lambda agrega libro
+   ↓
+2. Publica BookAddedEvent a EventBridge
+   ↓
+3. EventBridge Rule detecta el evento
+   ↓
+4. Lending Lambda (on-book-added-handler) reacciona
+```
+
+**Dónde verlo:**
+- Publicación: `lib/contexts/catalog/handlers/add-book.ts` (línea ~43)
+- Suscripción: `lib/contexts/lending/infrastructure/lending-event-rules.ts`
+- Handler: `lib/contexts/lending/handlers/on-book-added-handler.ts`
+
+---
+
+### **4. Ubiquitous Language (Lenguaje Ubicuo)**
+
+**Qué es:** Un lenguaje común entre developers y expertos del dominio. Los mismos términos en código, base de datos, eventos y conversaciones.
+
+**Incluye:**
+- ✅ **Nombres:** `Loan`, `Borrower`, `ISBN` (no `User`, `Book_Id`)
+- ✅ **Conceptos:** "Prestar un libro" (no "Crear transacción")
+- ✅ **Reglas:** "Máximo 5 libros activos" (todos usan las mismas palabras)
+- ✅ **Estados:** `BORROWED`, `RETURNED`, `OVERDUE` (no `status=1`, `status=2`)
+
+**Ejemplo correcto:**
+```typescript
+// ✅ Usa el lenguaje del negocio
+class LoanRules {
+  static canBorrow(activeLoans: Loan[]): boolean {
+    return activeLoans.length < MAX_ACTIVE_LOANS;
+  }
+}
+```
+
+**Ejemplo incorrecto:**
+```typescript
+// ❌ Lenguaje técnico
+class TransactionValidator {
+  static isValid(records: Record[]): boolean {
+    return records.length < 5;
+  }
+}
+```
+
+**Dónde verlo:**
+- Nombres de tablas: `Library-Catalog-Books`, `Library-Lending-Loans`
+- Nombres de funciones: `Lending-Borrow-Book`, `Catalog-AddBook`
+- Event Sources: `library.catalog`, `library.lending`
+
+---
+
+## 🏗️ **Estructura del Proyecto**
+
+```
+cdk/lib/
+├── shared/
+│   └── event-bus.ts              ← EventBridge compartido
+│
+├── contexts/
+│   ├── catalog/                  ← Bounded Context: Catalog
+│   │   ├── catalog-context.ts    ← Orchestrator del contexto
+│   │   ├── domain/
+│   │   │   ├── book.aggregate.ts      ← Aggregate: Book
+│   │   │   └── events/
+│   │   │       └── book-events.ts     ← Domain Events
+│   │   ├── infrastructure/
+│   │   │   ├── catalog-table.ts       ← DynamoDB Table
+│   │   │   └── catalog-lambdas.ts     ← Lambdas
+│   │   └── handlers/
+│   │       ├── add-book.ts            ← Publica eventos
+│   │       ├── get-book.ts
+│   │       └── update-book.ts
+│   │
+│   └── lending/                  ← Bounded Context: Lending
+│       ├── lending-context.ts    ← Orchestrator del contexto
+│       ├── domain/
+│       │   ├── loan.aggregate.ts      ← Aggregate: Loan
+│       │   └── events/
+│       │       └── loan-events.ts     ← Domain Events
+│       ├── infrastructure/
+│       │   ├── lending-table.ts       ← DynamoDB Table
+│       │   ├── lending-lambdas.ts     ← Lambdas
+│       │   └── lending-event-rules.ts ← EventBridge Rules
+│       └── handlers/
+│           ├── borrow-book.ts
+│           ├── return-book.ts
+│           ├── get-active-loans-by-borrower.ts
+│           └── on-book-added-handler.ts ← Escucha eventos
+│
+└── cdk-stack.ts                  ← Stack principal
+```
+
+---
+
+## 🔄 **Flujo de Arquitectura Event-Driven**
+
+```
+┌──────────────────────────────────────────────────────┐
+│  CATALOG CONTEXT                                     │
+│                                                      │
+│  AddBook Lambda                                      │
+│    ↓ Guarda en DynamoDB                             │
+│    ↓ Publica BookAddedEvent                         │
+└──────┼───────────────────────────────────────────────┘
+       │
+       ↓ EventBridge
+       │
+┌──────┼───────────────────────────────────────────────┐
+│      ↓                                               │
+│  EventBridge Rule                                    │
+│    Source: library.catalog                           │
+│    DetailType: BookAdded                            │
+│      ↓                                               │
+└──────┼───────────────────────────────────────────────┘
+       │
+       ↓ Lambda Target
+       │
+┌──────┼───────────────────────────────────────────────┐
+│      ↓  LENDING CONTEXT                              │
+│                                                      │
+│  OnBookAdded Handler                                 │
+│    ↓ Reacciona al evento                            │
+│    ↓ (Logging, Analytics, Notificaciones)           │
+└──────────────────────────────────────────────────────┘
+```
+
+**Clave:** Los contextos NO se conocen entre sí. Solo el EventBus los conecta.
+
+---
+
+## 📋 **Checklist de Implementación**
+
+- [x] **Bounded Context:** Separado en carpetas independientes
+- [x] **Aggregate:** Definido con interface + reglas de negocio
+- [x] **Domain Events:** Definidos en `domain/events/`
+- [x] **Event Publishing:** Lambdas publican a EventBridge
+- [x] **Event Subscription:** Rules + Handlers reaccionan a eventos
+- [x] **Ubiquitous Language:** Nombres consistentes en todo el código
+- [x] **Desacoplamiento:** Contextos independientes comunicados por eventos
+
+---
+
+## 🚀 **Comandos Útiles**
+
+```bash
+# Compilar
+npm run build
+
+# Sintetizar CloudFormation
+npx cdk synth
+
+# Deploy
+npx cdk deploy
+
+# Ver diferencias antes de deploy
+npx cdk diff
+
+# Destruir stack
+npx cdk destroy
+```
+
+---
+
+## 💡 **Lecciones Aprendidas**
+
+1. **Aggregate ≠ Repository:** El Aggregate es el modelo + reglas, no la forma de acceso a datos
+2. **Domain Events desacoplan:** Los contextos no necesitan conocerse directamente
+3. **UpdateCommand necesita GetCommand primero:** Siempre leer antes de actualizar
+4. **GSI usa IndexName:** No confundir el nombre del índice con el valor de la key
+5. **Status lo controla el servidor:** El cliente no debe determinar el estado de un Aggregate
+6. **EventBridge Rules son el pegamento:** Conectan producers con consumers
+
+---
+
+**Última actualización:** Febrero 2026
