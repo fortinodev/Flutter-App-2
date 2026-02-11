@@ -299,3 +299,14 @@ npx cdk destroy
 ---
 
 **Última actualización:** Febrero 2026
+
+
+Para asegurarte de que el contrato del evento no cambie accidentalmente entre contexts necesitas:
+
+Separar el Domain Model del Event Contract
+
+Tratar el evento como un contrato público inmutable
+
+Versionar eventos cuando cambien
+
+No reutilizar el Aggregate como evento
