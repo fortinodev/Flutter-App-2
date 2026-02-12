@@ -24,7 +24,7 @@ export class CatalogLambdas extends Construct {
             functionName: 'Catalog-AddBook',
             runtime: lambda.Runtime.NODEJS_20_X, 
             handler: 'handler',
-            entry: path.join(__dirname, '../handlers/add-book.ts'),
+            entry: path.join(__dirname, './adapters/primary/add-book.handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
                 TABLE_NAME: table.tableName,
@@ -36,7 +36,7 @@ export class CatalogLambdas extends Construct {
             functionName: 'Catalog-GetBook',
             runtime: lambda.Runtime.NODEJS_20_X,
             handler: 'handler',
-            entry: path.join(__dirname, '../handlers/get-book.ts'),
+            entry: path.join(__dirname, './adapters/primary/get-book.handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
                 TABLE_NAME: table.tableName
@@ -47,7 +47,7 @@ export class CatalogLambdas extends Construct {
             functionName: 'Catalog-UpdateBook',
             runtime: lambda.Runtime.NODEJS_20_X,
             handler: 'handler',
-            entry: path.join(__dirname, '../handlers/update-book.ts'),
+            entry: path.join(__dirname, './adapters/primary/update-book.handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
                 TABLE_NAME: table.tableName,
@@ -55,8 +55,9 @@ export class CatalogLambdas extends Construct {
             }
         });
 
+        // Grant permissions
         table.grantReadWriteData(this.addBookLamda);
-        table.grantReadData(this.addBookLamda);
+        table.grantReadData(this.getBookLambda);
         table.grantReadWriteData(this.updateBookLambda);
 
         eventBus.grantPutEventsTo(this.addBookLamda);

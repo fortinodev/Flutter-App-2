@@ -1,0 +1,1 @@
+{"statusCode":200,"body":"{\"book\":{\"totalCopies\":5,\"publishedYear\":2017,\"availableCopies\":5,\"updatedAt\":\"2026-02-12T04:14:20.620Z\",\"isbn\":\"978-0134685991\",\"createdAt\":\"2026-02-12T04:14:20.610Z\",\"author\":\"Joshua Bloch\",\"title\":\"Effective Java 3rd Edition\"}}"}

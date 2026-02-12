@@ -36,4 +36,20 @@ export class BookRules {
     
     }
 
+    static validateCopies(availableCopies: number, totalCopies: number): string[] {
+        const errors: string[] = [];
+
+        if (availableCopies < 0) {
+            errors.push('Available copies cannot be negative.');
+        }
+        if (totalCopies < 0) {
+            errors.push('Total copies cannot be negative.');
+        }
+        if (availableCopies > totalCopies) {
+            errors.push('Available copies cannot exceed total copies.');
+        }
+
+        return errors;
+    }
+
 }
