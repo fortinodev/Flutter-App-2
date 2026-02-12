@@ -1,0 +1,20 @@
+{
+  "version": "0",
+  "id": "ef472337-5ff4-88a7-6093-2166864b1f57",
+  "detail-type": "BookAdded",
+  "source": "library.catalog",
+  "account": "253490760608",
+  "time": "2026-02-12T03:07:19Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventType": "BookAdded",
+    "timestamp": "2026-02-12T03:07:19.592Z",
+    "data": {
+      "isbn": "978-0134685991",
+      "title": "Effective Java 3rd Edition",
+      "author": "Joshua Bloch",
+      "availableCopies": 5
+    }
+  }
+}

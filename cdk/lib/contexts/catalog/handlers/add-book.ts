@@ -12,8 +12,9 @@ const EVENT_BUS_NAME = process.env.EVENT_BUS_NAME!;
 
 export const handler = async (event: any) => {
     try {
-        console.log('AddBook Handler - Event:', JSON.parse(event.body));
-        const bookData: Partial<Book> = JSON.parse(event.body);
+        // Support both direct invocation and API Gateway format
+        const bookData: Partial<Book> = event.body ? JSON.parse(event.body) : event;
+        console.log('AddBook Handler - Book Data:', bookData);
 
         const errors = BookRules.validateBook(bookData);
         if (errors.length > 0) {
