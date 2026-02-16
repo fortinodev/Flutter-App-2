@@ -10,13 +10,16 @@ export class LendingLambdas extends Construct {
     public readonly borrowBookLambda: lambda.Function;
     public readonly returnBookLambda: lambda.Function;
     public readonly getActiveLoansByBorrowerLambda: lambda.Function;
-    public readonly onBookAddedHandler: lambda.Function; 
+    public readonly onBookAddedHandler: lambda.Function;
+    public readonly onBookReservedHandler: lambda.Function;
+    public readonly onBookReservationFailedHandler: lambda.Function; 
 
     constructor(
         scope: Construct,
         id: string,
         table: dynamodb.Table,
         trackingTable: dynamodb.Table,
+        sagaStateTable: dynamodb.Table,
         eventBus: events.EventBus
     ) {
         super(scope, id);
@@ -29,6 +32,7 @@ export class LendingLambdas extends Construct {
             timeout: Duration.seconds(10),
             environment: {
                 LOAN_TABLE_NAME: table.tableName,
+                SAGA_STATE_TABLE_NAME: sagaStateTable.tableName,
                 EVENT_BUS_NAME: eventBus.eventBusName,
             }
         });
@@ -69,17 +73,49 @@ export class LendingLambdas extends Construct {
             }
         });
 
+        // Saga Event Handlers
+        this.onBookReservedHandler = new nodejs.NodejsFunction(this, 'OnBookReservedHandler', {
+            functionName: 'Lending-OnBookReserved',
+            runtime: lambda.Runtime.NODEJS_20_X,
+            handler: 'handler',
+            entry: path.join(__dirname, './adapters/primary/on-book-reserved.handler.ts'),
+            timeout: Duration.seconds(10),
+            environment: {
+                SAGA_STATE_TABLE_NAME: sagaStateTable.tableName,
+                LOAN_TABLE_NAME: table.tableName,
+                EVENT_BUS_NAME: eventBus.eventBusName,
+            }
+        });
+
+        this.onBookReservationFailedHandler = new nodejs.NodejsFunction(this, 'OnBookReservationFailedHandler', {
+            functionName: 'Lending-OnBookReservationFailed',
+            runtime: lambda.Runtime.NODEJS_20_X,
+            handler: 'handler',
+            entry: path.join(__dirname, './adapters/primary/on-book-reservation-failed.handler.ts'),
+            timeout: Duration.seconds(10),
+            environment: {
+                SAGA_STATE_TABLE_NAME: sagaStateTable.tableName,
+            }
+        });
+
         // Permisos para DynamoDB
         table.grantReadWriteData(this.borrowBookLambda);
         table.grantReadWriteData(this.returnBookLambda);
         table.grantReadData(this.getActiveLoansByBorrowerLambda);
         table.grantReadData(this.onBookAddedHandler);
+        table.grantReadWriteData(this.onBookReservedHandler);
         
         // Permisos para tabla de tracking (idempotencia)
         trackingTable.grantReadWriteData(this.onBookAddedHandler);
 
+        // Permisos para tabla de Saga State
+        sagaStateTable.grantReadWriteData(this.borrowBookLambda);
+        sagaStateTable.grantReadWriteData(this.onBookReservedHandler);
+        sagaStateTable.grantReadWriteData(this.onBookReservationFailedHandler);
+
         // Permisos para publicar eventos
         eventBus.grantPutEventsTo(this.borrowBookLambda);
         eventBus.grantPutEventsTo(this.returnBookLambda);
+        eventBus.grantPutEventsTo(this.onBookReservedHandler);
     }
 }

@@ -1,16 +1,19 @@
 // Primary Adapter: Lambda Handler para prestar libro
 // Este es el punto de entrada desde AWS Lambda
+// AHORA USA SAGA PATTERN para coordinación distribuida
 import { BorrowBookCommand } from '../../../application/ports/input/borrow-book.port';
 import { BorrowBookUseCase } from '../../../application/use-cases/borrow-book.use-case';
 import { DynamoLoanRepository } from '../secondary/dynamo-loan.repository';
+import { DynamoSagaStateRepository } from '../secondary/dynamo-saga-state.repository';
 import { EventBridgePublisher } from '../secondary/eventbridge.publisher';
 
 // Dependency Injection: Crear instancias de adapters secundarios
+const sagaRepository = new DynamoSagaStateRepository(process.env.SAGA_STATE_TABLE_NAME!);
 const loanRepository = new DynamoLoanRepository(process.env.LOAN_TABLE_NAME!);
 const eventPublisher = new EventBridgePublisher(process.env.EVENT_BUS_NAME!);
 
-// Crear Use Case con dependencias inyectadas
-const borrowBookUseCase = new BorrowBookUseCase(loanRepository, eventPublisher);
+// Crear Use Case con dependencias inyectadas (Saga Repository primero)
+const borrowBookUseCase = new BorrowBookUseCase(sagaRepository, loanRepository, eventPublisher);
 
 export const handler = async (event: any) => {
   try {
@@ -23,15 +26,16 @@ export const handler = async (event: any) => {
       dueDate: loanData.dueDate,
     };
 
-    // 2. Ejecutar Use Case (lógica de negocio)
-    const loan = await borrowBookUseCase.execute(command);
+    // 2. Ejecutar Use Case (lógica de negocio - ahora es asíncrono con Saga)
+    const result = await borrowBookUseCase.execute(command);
 
     // 3. Adaptador de salida: transformar resultado a respuesta Lambda
+    // 202 = Accepted (procesamiento asíncrono en progreso)
     return {
-      statusCode: 201,
+      statusCode: 202,
       body: JSON.stringify({
-        message: 'Book borrowed successfully',
-        loan,
+        ...result,
+        message: 'Borrow book request accepted. Processing asynchronously via Saga.',
       }),
     };
   } catch (error: any) {

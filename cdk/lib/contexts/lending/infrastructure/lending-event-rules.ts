@@ -8,7 +8,9 @@ export class LendingEventRules extends Construct {
         scope: Construct, 
         id: string, 
         eventBus: events.EventBus, 
-        onBookAddedHandler: lambda.Function
+        onBookAddedHandler: lambda.Function,
+        onBookReservedHandler: lambda.Function,
+        onBookReservationFailedHandler: lambda.Function
     ) {
         super(scope, id);
 
@@ -22,5 +24,28 @@ export class LendingEventRules extends Construct {
         },
         targets: [new targets.LambdaFunction(onBookAddedHandler)]
     });
+
+        // Saga Event Rules
+        new events.Rule(this, 'OnBookReservedRule', {
+            ruleName: 'Lending-OnBookReserved',
+            description: 'Trigger Lending when Catalog reserves a book (Saga Step 2 Success)',
+            eventBus: eventBus,
+            eventPattern: {
+                source: ['library.catalog'],
+                detailType: ['BookReserved'],
+            },
+            targets: [new targets.LambdaFunction(onBookReservedHandler)],
+        });
+
+        new events.Rule(this, 'OnBookReservationFailedRule', {
+            ruleName: 'Lending-OnBookReservationFailed',
+            description: 'Trigger Lending when Catalog fails to reserve a book (Saga Step 2 Failure)',
+            eventBus: eventBus,
+            eventPattern: {
+                source: ['library.catalog'],
+                detailType: ['BookReservationFailed'],
+            },
+            targets: [new targets.LambdaFunction(onBookReservationFailedHandler)],
+        });
     }
 }

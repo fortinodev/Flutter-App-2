@@ -11,6 +11,7 @@ export class CatalogLambdas extends Construct {
     public readonly addBookLamda: lambda.Function;
     public readonly getBookLambda: lambda.Function;
     public readonly updateBookLambda: lambda.Function;
+    public readonly onBookReservationRequestedHandler: lambda.Function;
 
     constructor(
         scope: Construct,
@@ -55,12 +56,27 @@ export class CatalogLambdas extends Construct {
             }
         });
 
+        // Event Handlers (Saga support)
+        this.onBookReservationRequestedHandler = new nodejs.NodejsFunction(this, 'OnBookReservationRequestedHandler', {
+            functionName: 'Catalog-OnBookReservationRequested',
+            runtime: lambda.Runtime.NODEJS_20_X,
+            handler: 'handler',
+            entry: path.join(__dirname, './adapters/primary/on-book-reservation-requested.handler.ts'),
+            timeout: Duration.seconds(10),
+            environment: {
+                BOOK_TABLE_NAME: table.tableName,
+                EVENT_BUS_NAME: eventBus.eventBusName,
+            }
+        });
+
         // Grant permissions
         table.grantReadWriteData(this.addBookLamda);
         table.grantReadData(this.getBookLambda);
         table.grantReadWriteData(this.updateBookLambda);
+        table.grantReadWriteData(this.onBookReservationRequestedHandler);
 
         eventBus.grantPutEventsTo(this.addBookLamda);
         eventBus.grantPutEventsTo(this.updateBookLambda);
+        eventBus.grantPutEventsTo(this.onBookReservationRequestedHandler);
     }
 }

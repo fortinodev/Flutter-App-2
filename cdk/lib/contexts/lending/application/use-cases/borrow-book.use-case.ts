@@ -1,18 +1,21 @@
 // Use Case: Prestar un libro
-import { BorrowBookPort, BorrowBookCommand} from '../ports/input/borrow-book.port'
+// Ahora usa SAGA PATTERN para coordinación distribuida
+import { BorrowBookPort, BorrowBookCommand, BorrowBookResult } from '../ports/input/borrow-book.port'
 import { LendingRepositoryPort } from '../ports/output/lending-repository.port';
 import { EventPublisherPort } from '../ports/output/event-publisher.port'
-import { Loan, LoanRules } from '../../domain/loan.aggregate';
-import { BookBorrowedEvent } from '../../domain/events/loan-events'
+import { SagaStateRepositoryPort } from '../ports/output/saga-state-repository.port';
+import { LoanRules } from '../../domain/loan.aggregate';
+import { BorrowBookSagaState, BookReservationRequested } from '../../domain/sagas/borrow-book-saga.types';
 import { randomUUID } from 'crypto';
 
 export class BorrowBookUseCase implements BorrowBookPort {
     constructor(
+        private readonly sagaRepository: SagaStateRepositoryPort,
         private readonly lendingRepository: LendingRepositoryPort,
         private readonly eventPublisher: EventPublisherPort
     ) {}
 
-    async execute(command: BorrowBookCommand): Promise<Loan> {
+    async execute(command: BorrowBookCommand): Promise<BorrowBookResult> {
         // 1. Validar reglas de negocio: máximo 5 préstamos activos
         const activeLoans = await this.lendingRepository.getActiveLoansByBorrower(command.borrowerId);
         const errors = LoanRules.canBorrow(activeLoans);
@@ -21,32 +24,47 @@ export class BorrowBookUseCase implements BorrowBookPort {
             throw new Error(`Cannot borrow book: ${errors.join(', ')}`);
         }
 
-        // 2. Crear loan aggregate
-        const loan: Loan = {
-            loanId: randomUUID(), // Sistema genera ID
+        // 2. Iniciar SAGA (transacción distribuida)
+        const sagaId = randomUUID();
+        const now = new Date().toISOString();
+
+        const sagaState: BorrowBookSagaState = {
+            sagaId,
+            userId: command.borrowerId,
             isbn: command.isbn,
-            borrowerId: command.borrowerId,
-            borrowedAt: new Date().toISOString(), // Sistema genera timestamp
             dueDate: command.dueDate,
-            status: 'BORROWED' // Sistema asigna estado inicial
+            status: 'INITIATED',
+            currentStep: 1,
+            compensationAttempts: 0,
+            createdAt: now,
+            updatedAt: now
         };
 
-        // 3. Persistir
-        await this.lendingRepository.save(loan);
+        // 3. Persistir estado del saga
+        await this.sagaRepository.save(sagaState);
+        console.log(`✅ Saga ${sagaId} initiated for user ${command.borrowerId}`);
 
-        // 4. Publicar evento de dominio
-        const event: BookBorrowedEvent = {
-            eventType: 'BookBorrowed',
-            timestamp: new Date().toISOString(),
+        // 4. Publicar evento para Catalog: Reservar libro (STEP 1 → STEP 2)
+        const event: BookReservationRequested = {
+            eventType: 'BookReservationRequested',
+            timestamp: now,
             data: {
-                loanId: loan.loanId,
-                isbn: loan.isbn,
-                borrowerId: loan.borrowerId
+                sagaId,
+                isbn: command.isbn,
+                userId: command.borrowerId,
+                reservedFor: 'LOAN'
             }
         };
 
         await this.eventPublisher.publish(event);
+        console.log(`📤 BookReservationRequested published for saga ${sagaId}`);
 
-        return loan;
+        // 5. Retornar inmediatamente (proceso asíncrono)
+        return {
+            sagaId,
+            status: 'INITIATED',
+            message: 'Book reservation requested. Saga will complete asynchronously.',
+            estimatedCompletionTime: new Date(Date.now() + 5000).toISOString() // ~5 segundos
+        };
    }
 }
