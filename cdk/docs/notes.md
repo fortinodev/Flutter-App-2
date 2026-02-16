@@ -1,0 +1,1 @@
+Rule: El Command solo debe tener lo que el cliente/usuario provee

@@ -7,7 +7,6 @@ export interface DomainEvent {
 
 export interface BookAddedEvent extends DomainEvent {
     readonly eventType: 'BookAdded';
-    readonly timestamp: string; // ISO date string
     data: {
         readonly isbn: string;
         readonly title: string;
@@ -19,7 +18,6 @@ export interface BookAddedEvent extends DomainEvent {
 
 export interface BookUpdatedEvent extends DomainEvent {
     readonly eventType: 'BookUpdated';
-    readonly timestamp: string; // ISO date string
     data: {
         readonly isbn: string;
         readonly availableCopies?: number;

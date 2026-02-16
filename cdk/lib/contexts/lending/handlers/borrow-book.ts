@@ -2,7 +2,7 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { EventBridgeClient, PutEventsCommand } from "@aws-sdk/client-eventbridge";
 import { Loan, LoanRules } from "../domain/loan.aggregate";
-import { BookBorrowedEvent } from "../domain/events/load-events";
+import { BookBorrowedEvent } from "../domain/events/loan-events";
 
 const dynamodb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const eventBridge = new EventBridgeClient({});  

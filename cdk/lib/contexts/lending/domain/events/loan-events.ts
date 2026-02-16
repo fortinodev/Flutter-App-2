@@ -1,6 +1,11 @@
-export interface BookBorrowedEvent {
+export interface DomainEvent {
+    readonly eventType: string;
+    readonly timestamp: string;
+    readonly data: any;
+}
+
+export interface BookBorrowedEvent extends DomainEvent {
     readonly eventType: 'BookBorrowed';
-    readonly timestamp: string; // ISO date string
     data: {
         readonly loanId: string;
         readonly isbn: string;
@@ -8,9 +13,8 @@ export interface BookBorrowedEvent {
     };
 }
 
-export interface BookReturnedEvent {
+export interface BookReturnedEvent extends DomainEvent {
     readonly eventType: 'BookReturned';
-    readonly timestamp: string; // ISO date string
     data: {
         readonly loanId: string;
         readonly isbn: string;

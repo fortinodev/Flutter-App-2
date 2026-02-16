@@ -25,10 +25,10 @@ export class LendingLambdas extends Construct {
             functionName: 'Lending-Borrow-Book',
             runtime: lambda.Runtime.NODEJS_20_X,
             handler: 'handler',
-            entry: path.join(__dirname, '../handlers/borrow-book.ts'),
+            entry: path.join(__dirname, './adapters/primary/borrow-book.handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
-                TABLE_NAME: table.tableName,
+                LOAN_TABLE_NAME: table.tableName,
                 EVENT_BUS_NAME: eventBus.eventBusName,
             }
         });
@@ -37,10 +37,10 @@ export class LendingLambdas extends Construct {
             functionName: 'Lending-Return-Book',
             runtime: lambda.Runtime.NODEJS_20_X,
             handler: 'handler',
-            entry: path.join(__dirname, '../handlers/return-book.ts'),
+            entry: path.join(__dirname, './adapters/primary/return-book.handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
-                TABLE_NAME: table.tableName,
+                LOAN_TABLE_NAME: table.tableName,
                 EVENT_BUS_NAME: eventBus.eventBusName,
             }
         });
@@ -49,10 +49,10 @@ export class LendingLambdas extends Construct {
             functionName: 'Lending-GetActiveLoansByBorrower',
             runtime: lambda.Runtime.NODEJS_20_X,
             handler: 'handler',
-            entry: path.join(__dirname, '../handlers/get-active-loans-by-borrower.ts'),
+            entry: path.join(__dirname, './adapters/primary/get-active-loans-by-borrower.handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
-                TABLE_NAME: table.tableName,
+                LOAN_TABLE_NAME: table.tableName,
             }
         });
 
@@ -62,11 +62,10 @@ export class LendingLambdas extends Construct {
             functionName: 'Lending-OnBookAdded', 
             runtime: lambda.Runtime.NODEJS_20_X,
             handler: 'handler', 
-            entry: path.join(__dirname, '../handlers/on-book-added-handler.ts'),
+            entry: path.join(__dirname, './adapters/primary/on-book-added.handler.ts'),
             timeout: Duration.seconds(10),
             environment: {
-                TABLE_NAME: table.tableName,
-                TRACKING_TABLE_NAME: trackingTable.tableName,  // ✅ Tabla de tracking
+                PROCESSED_EVENTS_TABLE_NAME: trackingTable.tableName,  // ✅ Tabla de tracking para idempotencia
             }
         });
 

@@ -18,6 +18,10 @@ export class LendingEventTrackingTable extends Construct {
         name: 'eventId',
         type: dynamodb.AttributeType.STRING,
       },
+      sortKey: {
+        name: 'consumerName',
+        type: dynamodb.AttributeType.STRING,
+      },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       removalPolicy: RemovalPolicy.DESTROY,
       

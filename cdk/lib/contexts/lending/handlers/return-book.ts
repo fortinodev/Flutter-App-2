@@ -2,7 +2,7 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, UpdateCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
 import { EventBridgeClient, PutEventsCommand } from "@aws-sdk/client-eventbridge";
 import { Loan, LoanRules } from "../domain/loan.aggregate";
-import { BookReturnedEvent } from "../domain/events/load-events";
+import { BookReturnedEvent } from "../domain/events/loan-events";
 
 const dynamodb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const eventBridge = new EventBridgeClient({});
@@ -41,7 +41,7 @@ export const handler = async (event: any) => {
         const existingLoan = existingLoanResult.Item as Loan;
 
         // Validar que el préstamo pueda ser devuelto
-        const errors = LoanRules.canReturn(existingLoan);
+        const errors = LoanRules.canReturn(existingLoan.status);
         if (errors.length > 0) {
             return {
                 statusCode: 400,

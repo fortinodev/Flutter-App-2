@@ -1,0 +1,31 @@
+// Secondary Adapter: Implementación de EventPublisherPort usando EventBridge
+import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
+import { EventPublisherPort } from '../../../application/ports/output/event-publisher.port';
+import { DomainEvent } from '../../../domain/events/loan-events';
+
+export class EventBridgePublisher implements EventPublisherPort {
+  private readonly eventBridge: EventBridgeClient;
+  private readonly eventBusName: string;
+  private readonly source: string;
+
+  constructor(eventBusName: string, source: string = 'library.lending') {
+    this.eventBridge = new EventBridgeClient({});
+    this.eventBusName = eventBusName;
+    this.source = source;
+  }
+
+  async publish(event: DomainEvent): Promise<void> {
+    await this.eventBridge.send(
+      new PutEventsCommand({
+        Entries: [
+          {
+            Source: this.source,
+            DetailType: event.eventType,
+            Detail: JSON.stringify(event),
+            EventBusName: this.eventBusName,
+          },
+        ],
+      })
+    );
+  }
+}

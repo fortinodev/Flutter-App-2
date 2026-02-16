@@ -1,3 +1,7 @@
+// Es una entidad raíz que encapsula estado + comportamiento + reglas, y protege sus invariantes
+
+
+// Modelo de datos Loan
 export interface Loan {
     loanId: string;
 
@@ -38,10 +42,10 @@ export class LoanRules {
     /**
      * Valida si un préstamo puede ser retornado
      */
-    static canReturn(loan: Loan): string[] {
+    static canReturn(loan: string): string[] {
         const errors: string[] = [];
 
-        if (loan.status === 'RETURNED') {
+        if (loan === 'RETURNED') {
             errors.push('Book is already returned.');
         }
 
