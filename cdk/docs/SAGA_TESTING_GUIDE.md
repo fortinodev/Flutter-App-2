@@ -431,14 +431,156 @@ npx cdk destroy --force
 
 ---
 
+## Compensation Flow Tests (COMPLETED ✅)
+
+### Test 1: No Copies Available ✅
+
+**Scenario**: Attempt to borrow when availableCopies = 0
+
+**Setup**:
+```bash
+# Created book with 2 copies
+# Borrowed twice successfully (2 → 0 copies)
+# Attempted 3rd borrow
+```
+
+**Results**:
+- Saga Status: **FAILED**
+- Failure Reason: "No copies available"
+- Book copies: Unchanged (0)
+- Loans created: 2 (only successful ones)
+- Compensation: Not triggered (failure detected before reservation)
+
+**Verification**:
+```json
+{
+  "sagaId": "380ab2e4-6f3d-4395-98c4-37ef11215a69",
+  "status": "FAILED",
+  "failureReason": "No copies available"
+}
+```
+
+---
+
+### Test 2: Book Not Found ✅
+
+**Scenario**: Attempt to borrow non-existent book
+
+**Setup**:
+```bash
+# Attempted to borrow ISBN 978-9999999999 (does not exist)
+```
+
+**Results**:
+- Saga Status: **FAILED**
+- Failure Reason: "Book not found"
+- Loans created: 0
+- Compensation: Not triggered (failure detected before reservation)
+
+**Verification**:
+```json
+{
+  "sagaId": "fcecf356-f3bd-49c3-acc3-efbfbc342a6f",
+  "status": "FAILED",
+  "failureReason": "Book not found"
+}
+```
+
+---
+
+### Test 3: Full Compensation Flow ✅
+
+**Scenario**: Book reserved successfully, but loan creation fails (simulated)
+
+**Setup**:
+```bash
+# Created book with 5 copies (ISBN: 978-9876543210)
+# Modified OnBookReserved handler to simulate failure after loan save
+# Environment variable: SIMULATE_LOAN_FAILURE=true
+```
+
+**Flow Executed**:
+1. Saga INITIATED
+2. Book RESERVED (5 → 4 copies)
+3. Loan SAVED to DynamoDB
+4. **Simulated Failure** thrown
+5. Saga enters **COMPENSATING** state
+6. ReservationCancellationRequested event published
+7. Catalog handler restores copies (4 → 5)
+8. Saga marked as **COMPENSATED**
+
+**Results**:
+- Saga Status: **COMPENSATED**
+- Book copies: **5** ✅ (restored successfully)
+- Loan created: 1 (saved before failure)
+- Compensation executed: ✅ YES
+
+**Verification**:
+```json
+{
+  "sagaId": "9399da35-e8f7-407a-a46c-49778cc9c948",
+  "status": "COMPENSATED",
+  "currentStep": "2",
+  "failureReason": "Simulated loan save failure"
+}
+```
+
+**Book State**:
+```json
+{
+  "isbn": "978-9876543210",
+  "availableCopies": 5  // ✅ RESTORED
+}
+```
+
+**Key Findings**:
+- ✅ Compensation handler correctly restores book copies
+- ✅ Event routing works (Lending → EventBridge → Catalog)
+- ✅ Saga state tracking accurate (INITIATED → COMPENSATING → COMPENSATED)
+- ⚠️ Loan cleanup not implemented (loan remains in database after compensation)
+
+**Improvement Opportunities**:
+1. **Loan Deletion**: Add compensating action to delete loan from Lending table
+2. **Idempotency**: Ensure compensation can be retried safely
+3. **Reservations Table**: Track active reservations for better compensation mapping
+
+---
+
+## Implementation Notes
+
+### Compensation Handler Created
+
+**File**: `catalog/application/use-cases/process-reservation-cancellation.use-case.ts`
+
+**Key Logic**:
+```typescript
+// Restore book copies (rollback reservation)
+const book = await this.bookRepository.findByIsbn(isbn);
+const updatedBook = await this.bookRepository.update(isbn, {
+  availableCopies: book.availableCopies + 1,
+  updatedAt: new Date().toISOString(),
+});
+```
+
+**Event Published**: `ReservationCancelled`
+
+**EventBridge Rule**: `Catalog-OnReservationCancellationRequested`
+- Source: `library.lending`
+- DetailType: `ReservationCancellationRequested`
+- Target: `Catalog-OnReservationCancellationRequested` Lambda
+
+---
+
 ## Next Steps
 
-1. **Implement Compensation**: Test saga failure with compensation (e.g., loan creation fails after reservation)
-2. **Add Retry Logic**: Implement retry with exponential backoff for transient failures
-3. **Circuit Breaker**: Add circuit breaker for Catalog service failures
-4. **Dead Letter Queue**: Configure DLQ for failed events
-5. **Monitoring Dashboard**: Create CloudWatch dashboard for saga metrics
-6. **API Gateway**: Add API Gateway for HTTP access (currently Lambda-only)
+1. ~~**Implement Compensation**~~: ✅ COMPLETED (Test 3)
+2. **Add Loan Cleanup**: Delete loan during compensation (currently not implemented)
+3. **Add Retry Logic**: Implement retry with exponential backoff for transient failures
+4. **Circuit Breaker**: Add circuit breaker for Catalog service failures
+5. **Dead Letter Queue**: Configure DLQ for failed events
+6. **Monitoring Dashboard**: Create CloudWatch dashboard for saga metrics
+7. **API Gateway**: Add API Gateway for HTTP access (currently Lambda-only)
+8. **Remove Simulated Failure**: Remove SIMULATE_LOAN_FAILURE env var from production
 
 ---
 
@@ -446,6 +588,4 @@ npx cdk destroy --force
 
 - [SAGA_PATTERN.md](./SAGA_PATTERN.md) - Complete theory and patterns
 - [Lending Saga README](../lib/contexts/lending/domain/sagas/README.md) - Implementation details
-- AWS Lambda Functions: `Lending-Borrow-Book`, `Catalog-OnBookReservationRequested`, `Lending-OnBookReserved`
-- DynamoDB Tables: `Library-Lending-SagaState`, `Library-Catalog-Books`, `Library-Lending-Books`
-- EventBridge Bus: `library-domain-events`
+- AWS Lambda Functions: `Lending-Borrow-Book`, `Catalog-OnBookReservationRequested`, `Lending-OnBookReserved`, `Catalog-OnReservationCancellationRequested`

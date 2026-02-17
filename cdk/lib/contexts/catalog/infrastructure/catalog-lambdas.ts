@@ -12,6 +12,7 @@ export class CatalogLambdas extends Construct {
     public readonly getBookLambda: lambda.Function;
     public readonly updateBookLambda: lambda.Function;
     public readonly onBookReservationRequestedHandler: lambda.Function;
+    public readonly onReservationCancellationRequestedHandler: lambda.Function;
 
     constructor(
         scope: Construct,
@@ -69,14 +70,29 @@ export class CatalogLambdas extends Construct {
             }
         });
 
+        // Event Handler: Compensation (Saga rollback)
+        this.onReservationCancellationRequestedHandler = new nodejs.NodejsFunction(this, 'OnReservationCancellationRequestedHandler', {
+            functionName: 'Catalog-OnReservationCancellationRequested',
+            runtime: lambda.Runtime.NODEJS_20_X,
+            handler: 'handler',
+            entry: path.join(__dirname, './adapters/primary/on-reservation-cancellation-requested.handler.ts'),
+            timeout: Duration.seconds(10),
+            environment: {
+                TABLE_NAME: table.tableName,
+                EVENT_BUS_NAME: eventBus.eventBusName,
+            }
+        });
+
         // Grant permissions
         table.grantReadWriteData(this.addBookLamda);
         table.grantReadData(this.getBookLambda);
         table.grantReadWriteData(this.updateBookLambda);
         table.grantReadWriteData(this.onBookReservationRequestedHandler);
+        table.grantReadWriteData(this.onReservationCancellationRequestedHandler);
 
         eventBus.grantPutEventsTo(this.addBookLamda);
         eventBus.grantPutEventsTo(this.updateBookLambda);
         eventBus.grantPutEventsTo(this.onBookReservationRequestedHandler);
+        eventBus.grantPutEventsTo(this.onReservationCancellationRequestedHandler);
     }
 }

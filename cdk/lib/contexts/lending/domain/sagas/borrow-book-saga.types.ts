@@ -107,6 +107,7 @@ export interface ReservationCancellationRequested {
   timestamp: string;
   data: {
     sagaId: string;
+    isbn: string; // Added ISBN for compensation
     reservationId: string;
     reason: 'LOAN_FAILED' | 'SAGA_CANCELLED';
   };

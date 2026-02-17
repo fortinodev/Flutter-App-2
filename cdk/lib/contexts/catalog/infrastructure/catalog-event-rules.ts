@@ -12,7 +12,8 @@ export class CatalogEventRules extends Construct {
     scope: Construct,
     id: string,
     eventBus: events.EventBus,
-    onBookReservationRequestedHandler: lambda.Function
+    onBookReservationRequestedHandler: lambda.Function,
+    onReservationCancellationRequestedHandler: lambda.Function
   ) {
     super(scope, id);
 
@@ -26,6 +27,18 @@ export class CatalogEventRules extends Construct {
         detailType: ['BookReservationRequested'],
       },
       targets: [new targets.LambdaFunction(onBookReservationRequestedHandler)],
+    });
+
+    // Regla: ReservationCancellationRequested (Compensation) → Catalog
+    new events.Rule(this, 'OnReservationCancellationRequestedRule', {
+      ruleName: 'Catalog-OnReservationCancellationRequested',
+      description: 'Trigger Catalog compensation when Lending Saga needs to rollback reservation',
+      eventBus: eventBus,
+      eventPattern: {
+        source: ['library.lending'],
+        detailType: ['ReservationCancellationRequested'],
+      },
+      targets: [new targets.LambdaFunction(onReservationCancellationRequestedHandler)],
     });
   }
 }

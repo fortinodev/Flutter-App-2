@@ -123,6 +123,13 @@ export class ProcessBookReservedUseCase {
   private async compensateBookReservation(sagaId: string, reservationId: string): Promise<void> {
     console.log(`🔄 COMPENSATING: Cancelling reservation ${reservationId} for saga ${sagaId}`);
     
+    // Get saga state to retrieve ISBN
+    const sagaState = await this.sagaRepository.getById(sagaId);
+    if (!sagaState) {
+      console.error(`❌ Saga state not found for compensation: ${sagaId}`);
+      return;
+    }
+
     // Publish ReservationCancellationRequested event
     // Catalog context will react and increment availableCopies again
     const compensationEvent = {
@@ -130,6 +137,7 @@ export class ProcessBookReservedUseCase {
       timestamp: new Date().toISOString(),
       data: {
         sagaId,
+        isbn: sagaState.isbn, // Include ISBN for compensation
         reservationId,
         reason: 'LOAN_FAILED' as const,
       },
