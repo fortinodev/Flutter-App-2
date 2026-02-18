@@ -1,0 +1,8 @@
+{
+  "isbn": "978-1234567890",
+  "title": "Clean Architecture",
+  "author": "Robert Martin",
+  "publishedYear": 2017,
+  "totalCopies": 3,
+  "availableCopies": 3
+}

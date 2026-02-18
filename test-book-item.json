@@ -1,0 +1,9 @@
+{
+  "isbn": {"S": "978-0134685991"},
+  "title": {"S": "Effective Java"},
+  "author": {"S": "Joshua Bloch"},
+  "publishedYear": {"N": "2018"},
+  "availableCopies": {"N": "2"},
+  "totalCopies": {"N": "2"},
+  "updatedAt": {"S": "2026-02-16T10:00:00Z"}
+}

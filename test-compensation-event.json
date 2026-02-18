@@ -1,0 +1,20 @@
+{
+  "version": "0",
+  "id": "test-compensation-event",
+  "detail-type": "ReservationCancellationRequested",
+  "source": "library.lending",
+  "account": "123456789012",
+  "time": "2026-02-17T16:30:00Z",
+  "region": "us-east-1",
+  "resources": [],
+  "detail": {
+    "eventType": "ReservationCancellationRequested",
+    "timestamp": "2026-02-17T16:30:00.000Z",
+    "data": {
+      "sagaId": "test-manual-compensation",
+      "isbn": "978-1234567890",
+      "reservationId": "test-reservation-id", 
+      "reason": "LOAN_FAILED"
+    }
+  }
+}

@@ -15,10 +15,20 @@ const returnBookUseCase = new ReturnBookUseCase(loanRepository, eventPublisher);
 export const handler = async (event: any) => {
   try {
     // 1. Adaptador de entrada: transformar event de Lambda a Command
-    const loanData = event.body ? JSON.parse(event.body) : event;
+    // loanId viene como path parameter: PUT /lending/loans/{loanId}/return
+    const loanId = event.pathParameters?.loanId;
+
+    if (!loanId) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ 
+          message: 'loanId path parameter is required' 
+        }),
+      };
+    }
     
     const command: ReturnBookCommand = {
-      loanId: loanData.loanId,
+      loanId,
     };
 
     // 2. Ejecutar Use Case (lógica de negocio)

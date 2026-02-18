@@ -13,10 +13,20 @@ const getActiveLoansByBorrowerUseCase = new GetActiveLoansByBorrowerUseCase(loan
 export const handler = async (event: any) => {
   try {
     // 1. Adaptador de entrada: transformar event de Lambda a Query
-    const queryData = event.pathParameters || event;
+    // borrowerId viene como query string parameter: GET /lending/loans?borrowerId=123
+    const borrowerId = event.queryStringParameters?.borrowerId;
+
+    if (!borrowerId) {
+      return {
+        statusCode: 400,
+        body: JSON.stringify({ 
+          message: 'borrowerId query parameter is required' 
+        }),
+      };
+    }
     
     const query: GetActiveLoansbyBorrowerQuery = {
-      borrowerId: queryData.borrowerId,
+      borrowerId,
     };
 
     // 2. Ejecutar Use Case (lógica de consulta)

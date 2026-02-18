@@ -1,0 +1,1 @@
+{"statusCode":201,"body":"{\"message\":\"Book added successfully\",\"book\":{\"isbn\":\"978-9876543210\",\"title\":\"Domain-Driven Design\",\"author\":\"Eric Evans\",\"publishedYear\":2003,\"availableCopies\":5,\"totalCopies\":5,\"createdAt\":\"2026-02-17T16:23:04.817Z\",\"updatedAt\":\"2026-02-17T16:23:04.821Z\"}}"}

@@ -32,6 +32,16 @@ export class DynamoBookRepository implements BookRepositoryPort {
     return result.Item ? (result.Item as Book) : null;
   }
 
+  async findAll(): Promise<Book[]> {
+    const { ScanCommand } = await import('@aws-sdk/lib-dynamodb');
+    const result = await this.dynamodb.send(
+      new ScanCommand({
+        TableName: this.tableName,
+      })
+    );
+    return (result.Items || []) as Book[];
+  }
+
   async update(isbn: string, updates: Partial<Book>): Promise<Book> {
     // Primero obtener el libro actual
     const existingBook = await this.findByIsbn(isbn);

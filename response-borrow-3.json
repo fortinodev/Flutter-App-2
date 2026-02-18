@@ -1,0 +1,1 @@
+{"statusCode":202,"body":"{\"sagaId\":\"380ab2e4-6f3d-4395-98c4-37ef11215a69\",\"status\":\"INITIATED\",\"message\":\"Borrow book request accepted. Processing asynchronously via Saga.\",\"estimatedCompletionTime\":\"2026-02-17T15:38:01.838Z\"}"}

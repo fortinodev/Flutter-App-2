@@ -16,6 +16,15 @@ import 'features/auth/presentation/providers/login_provider.dart';
 import 'features/auth/presentation/providers/signup_provider.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/home/presentation/screens/home_screen.dart';
+import 'features/catalog/data/repositories/http_catalog_repository.dart';
+import 'features/catalog/domain/usecases/list_books_usecase.dart';
+import 'features/catalog/presentation/providers/catalog_provider.dart';
+import 'features/catalog/presentation/screens/books_list_screen.dart';
+import 'features/lending/data/repositories/http_lending_repository.dart';
+import 'features/lending/domain/usecases/borrow_book_usecase.dart';
+import 'features/lending/domain/usecases/get_active_loans_usecase.dart';
+import 'features/lending/domain/usecases/return_book_usecase.dart';
+import 'features/lending/presentation/providers/lending_provider.dart';
 import 'amplify_outputs.dart'; 
 
 Future<void> main() async {
@@ -48,7 +57,10 @@ class MainApp extends StatelessWidget {
   
   @override
   Widget build(BuildContext context) {
-    // Initialize repository and use cases
+    // API Gateway URL (from CDK deployment)
+    const apiBaseUrl = 'https://xh65h9eypf.execute-api.us-east-1.amazonaws.com';
+
+    // Initialize repositories and use cases
     final authRepository = AmplifyAuthRepository();
     final getCurrentUserUseCase = GetCurrentUserUseCase(authRepository);
     final loginUseCase = LoginUseCase(authRepository);
@@ -56,6 +68,16 @@ class MainApp extends StatelessWidget {
     final signupUseCase = SignupUseCase(authRepository);
     final confirmSignupUseCase = ConfirmSignupUseCase(authRepository);
     final resendConfirmationCodeUseCase = ResendConfirmationCodeUseCase(authRepository);
+
+    // Catalog (HTTP - Microservices Backend)
+    final catalogRepository = HttpCatalogRepository(baseUrl: apiBaseUrl);
+    final listBooksUseCase = ListBooksUseCase(catalogRepository);
+
+    // Lending (HTTP - Microservices Backend)
+    final lendingRepository = HttpLendingRepository(baseUrl: apiBaseUrl);
+    final borrowBookUseCase = BorrowBookUseCase(lendingRepository);
+    final getActiveLoansUseCase = GetActiveLoansUseCase(lendingRepository);
+    final returnBookUseCase = ReturnBookUseCase(lendingRepository);
     
     return MultiProvider(
       providers: [
@@ -73,6 +95,18 @@ class MainApp extends StatelessWidget {
             signupUseCase,
             confirmSignupUseCase,
             resendConfirmationCodeUseCase,
+          ),
+        ),
+        // Catalog Provider (HTTP - Microservices)
+        ChangeNotifierProvider(
+          create: (_) => CatalogProvider(listBooksUseCase),
+        ),
+        // Lending Provider (HTTP - Microservices)
+        ChangeNotifierProvider(
+          create: (_) => LendingProvider(
+            borrowBookUseCase,
+            getActiveLoansUseCase,
+            returnBookUseCase,
           ),
         ),
       ],
@@ -96,15 +130,15 @@ class MainApp extends StatelessWidget {
               }
 
               // Reactive navigation based on auth state
+              // TODO: Temporarily skip auth for testing backend connection
               return MaterialApp(
-                title: 'Flutter Auth App',
+                title: 'Library App',
                 theme: AppTheme.lightTheme,
                 darkTheme: AppTheme.darkTheme,
                 themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
                 debugShowCheckedModeBanner: false,
-                home: sessionProvider.isLoggedIn 
-                    ? const HomeScreen() 
-                    : const LoginScreen(),
+                home: const BooksListScreen(), // ⚠️ Auth disabled, testing catalog
+                // home: sessionProvider.isLoggedIn ? const HomeScreen() : const LoginScreen(),
               );
             },
           );  
