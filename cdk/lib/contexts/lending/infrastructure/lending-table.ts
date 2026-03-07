@@ -16,7 +16,7 @@ export class LendingTable extends Construct {
             },
             billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
             removalPolicy: RemovalPolicy.DESTROY, // NOT recommended for production code
-            pointInTimeRecovery: false
+            
         });
 
         this.table.addGlobalSecondaryIndex({

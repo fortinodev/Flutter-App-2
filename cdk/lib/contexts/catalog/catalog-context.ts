@@ -20,7 +20,8 @@ export class CatalogContext extends Construct {
             'CatalogEventRules',
             eventBus,
             this.lambdas.onBookReservationRequestedHandler,
-            this.lambdas.onReservationCancellationRequestedHandler
+            this.lambdas.onReservationCancellationRequestedHandler,
+            this.lambdas.onBookReturnedHandler
         );
     }
 }

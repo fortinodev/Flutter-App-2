@@ -13,7 +13,8 @@ export class CatalogEventRules extends Construct {
     id: string,
     eventBus: events.EventBus,
     onBookReservationRequestedHandler: lambda.Function,
-    onReservationCancellationRequestedHandler: lambda.Function
+    onReservationCancellationRequestedHandler: lambda.Function,
+    onBookReturnedHandler: lambda.Function
   ) {
     super(scope, id);
 
@@ -39,6 +40,18 @@ export class CatalogEventRules extends Construct {
         detailType: ['ReservationCancellationRequested'],
       },
       targets: [new targets.LambdaFunction(onReservationCancellationRequestedHandler)],
+    });
+
+    // Regla: BookReturned (desde Lending) → Catalog
+    new events.Rule(this, 'OnBookReturnedRule', {
+      ruleName: 'Catalog-OnBookReturned',
+      description: 'Trigger Catalog to restore available copies when a book is returned',
+      eventBus: eventBus,
+      eventPattern: {
+        source: ['library.lending'],
+        detailType: ['BookReturned'],
+      },
+      targets: [new targets.LambdaFunction(onBookReturnedHandler)],
     });
   }
 }

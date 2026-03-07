@@ -14,6 +14,7 @@ export class CatalogLambdas extends Construct {
     public readonly updateBookLambda: lambda.Function;
     public readonly onBookReservationRequestedHandler: lambda.Function;
     public readonly onReservationCancellationRequestedHandler: lambda.Function;
+    public readonly onBookReturnedHandler: lambda.Function;
 
     constructor(
         scope: Construct,
@@ -95,16 +96,31 @@ export class CatalogLambdas extends Construct {
             }
         });
 
+        // Event Handler: Book Returned (restore available copies)
+        this.onBookReturnedHandler = new nodejs.NodejsFunction(this, 'OnBookReturnedHandler', {
+            functionName: 'Catalog-OnBookReturned',
+            runtime: lambda.Runtime.NODEJS_20_X,
+            handler: 'handler',
+            entry: path.join(__dirname, './adapters/primary/on-book-returned.handler.ts'),
+            timeout: Duration.seconds(10),
+            environment: {
+                BOOK_TABLE_NAME: table.tableName,
+                EVENT_BUS_NAME: eventBus.eventBusName,
+            }
+        });
+
         // Grant permissions
         table.grantReadWriteData(this.addBookLamda);
         table.grantReadData(this.getBookLambda);
         table.grantReadWriteData(this.updateBookLambda);
         table.grantReadWriteData(this.onBookReservationRequestedHandler);
         table.grantReadWriteData(this.onReservationCancellationRequestedHandler);
+        table.grantReadWriteData(this.onBookReturnedHandler);
         table.grantReadData(this.listBooksLambda);
         eventBus.grantPutEventsTo(this.addBookLamda);
         eventBus.grantPutEventsTo(this.updateBookLambda);
         eventBus.grantPutEventsTo(this.onBookReservationRequestedHandler);
         eventBus.grantPutEventsTo(this.onReservationCancellationRequestedHandler);
+        eventBus.grantPutEventsTo(this.onBookReturnedHandler);
     }
 }

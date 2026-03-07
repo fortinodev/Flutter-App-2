@@ -58,7 +58,7 @@ class MainApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // API Gateway URL (from CDK deployment)
-    const apiBaseUrl = 'https://xh65h9eypf.execute-api.us-east-1.amazonaws.com';
+    const apiBaseUrl = 'https://pruvu7zyo6.execute-api.us-east-1.amazonaws.com';
 
     // Initialize repositories and use cases
     final authRepository = AmplifyAuthRepository();
