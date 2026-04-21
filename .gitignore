@@ -49,3 +49,7 @@ node_modules
 .amplify
 amplify_outputs*
 amplifyconfiguration*
+
+# CDK project files
+cdk.out/
+cdk.context.json
